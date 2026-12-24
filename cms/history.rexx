@@ -1,12 +1,12 @@
-/*
- *
- *        Name: HISTORY REXX (CMS Pipelines gem)
- *        Date: 2025-07-20 (Sunday)
+/*                                                                    *
+ *                                                                    *
+ *        Name: HISTORY REXX (CMS Pipelines gem)                      *
+ *        Date: 2025-07-20 (Sunday)                                   *
  *              This program is part of the CMS Make package.         *
- *
- */
+ *                                                                    *
+ *                                                                    */
 
-make_version = "2.0.43"
+make_version = "2.0.44"
 
 /* if no other output then attach console */
 'STREAMSTATE OUTPUT'

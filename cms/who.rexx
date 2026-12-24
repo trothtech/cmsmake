@@ -6,8 +6,12 @@
  *              2024-03-26 (Tue)                                      *
  */
 
-make_version = "2.0.43"
+make_version = "2.0.44"
 g.nonames = 0               /* a flag to say if NAMES file is missing */
+
+/* how this stage identifies itself */
+Parse Source . . arg0 .            /* this is the server program name */
+argo = arg0 || ':'                /* this is a tag for console output */
 
 /* if no other output then attach the console */
 'STREAMSTATE OUTPUT'
@@ -15,6 +19,14 @@ If rc = 4 Then rc = 0
 If rc = 8 Then rc = 0
 If rc = 12 Then 'ADDPIPE *.OUTPUT: | CONSOLE'
 If rc ^= 0 Then Exit rc
+
+/* parse command-line arguments */
+Parse Arg args
+Parse Var args arg1 .
+Upper arg1
+If arg1 = "AM" Then Do
+    'CALLPIPE WHOAMI | *.OUTPUT:'
+    Exit rc ; End
 
 /* attach a 'cp query names' as our input */
 'ADDPIPE CP QUERY NAMES EXTENDED | SPLIT AT /,/ | STRIP' ,

@@ -1,10 +1,10 @@
-* Copyright © 2016, 2025, 2026 Richard M. Troth, all rights reserved. <plaintext>
+* Copyright © 2016, 2025, 2026 Richard M. Troth, all rights reserved. <plaintext>                                                                                                                                                                              
 *
 *         Name: CMSMAKE FILELIST
 *         Date: 2006-May-25 (Thu)
 *               This is the package definition for "CMS Make".
 *
-* Make Version: 2.0.43
+* Make Version: 2.0.44
 *
       CMSMAKE  FILELIST *  -- this file
       CMSMAKE  README   *  -- do what it says, read it
@@ -34,9 +34,11 @@
       CMSMAKE  H        *  -- #define MAKE_VERSION "2.0.43"
 *
       WGET     EXEC     *  -- the 'wget' command (wraps the pipeline)
+      WGET     SH       *  -- the 'wget' command for OpenVM shell
       WGET     REXX     *  -- 'wget' as a CMS Pipelines stage, version 2.0.43
       WGET     HELPCMS  *  -- help for the 'wget' workalike
       CURL     EXEC     *  -- the 'curl' command (wraps the pipeline)
+      CURL     SH       *  -- the 'curl' command for OpenVM shell
       CURL     REXX     *  -- 'curl' as a CMS Pipelines stage, version 2.0.43
       CURL     HELPCMS  *  -- help fo the 'curl' workalike
       TOUCH    EXEC     *  -- stamp time/date on a file, version 2.0.43
@@ -62,7 +64,7 @@
       WHICH    REXX     *  -- make_version = "2.0.43"
       WHICH    HELPCMS  *  --
       WHO      EXEC     *  -- common wrapper around the pipeline
-      WHO      REXX     *  -- make_version = "2.0.43"
+      WHO      REXX     *  -- make_version = "2.0.44"
       WHO      HELPCMS  *  --
       FINGER   EXEC     *  -- common wrapper around the pipeline
       FINGER   REXX     *  --
@@ -70,19 +72,28 @@
 *
       HEAD     EXEC     *  -- common wrapper around the pipeline
       HEAD     REXX     *  --
+*     HEAD     HELPCMS  *  --
       TAIL     EXEC     *  -- common wrapper around the pipeline
       TAIL     REXX     *  --
+*     TAIL     HELPCMS  *  --
 *
       HISTORY  EXEC     *  -- common wrapper around the pipeline
       HISTORY  REXX     *  -- CP console input history (command history)
+*     HISTORY  HELPCMS  *  --
 *
 * miscellaneous
       LOGNAME  EXEC     *  -- common wrapper around the pipeline
       LOGNAME  REXX     *  --
+*     LOGNAME  HELPCMS  *  --
+      WHOAMI   EXEC     *  -- common wrapper around the pipeline
+      WHOAMI   REXX     *  -- a crude one-liner
+*     WHOAMI   HELPCMS  *  --
       DATE     EXEC     *  -- common wrapper around the pipeline
       DATE     REXX     *  --
+*     DATE     HELPCMS  *  --
       TTY      EXEC     *  -- common wrapper around the pipeline
       TTY      REXX     *  --
+*     TTY      HELPCMS  *  --
 *
 *     MKDIR    EXEC     *  -- missing, also 'md'
 *
@@ -91,10 +102,10 @@
       CAT      REXX     *  -- conCATenate
       HCP      REXX     *  -- hypervisor control program command interface
       HCP      EXEC     *  -- common wrapper around the pipeline
-      VMCP     REXX     *  --
+      VMCP     REXX     *  -- "VM Control Program" command interface
       VMCP     EXEC     *  -- common wrapper around the pipeline
 *
-      PASSWD   EXEC     *  --
+      PASSWD   EXEC     *  -- change your password, best effort
 *
 *     GETMSGS  EXEC     *  -- missing, see EXTRMSGS
       EXTRMSGS EXEC     *  -- extract messages from a repository
@@ -102,10 +113,13 @@
       XARGS    REXX     *  -- only meaningful in a pipeline
       ECHO     REXX     *  -- pipeline and command are separate
       ECHO     EXEC     *  -- pipeline and command are separate
-      GREP     REXX     *  -- command is skeletal
       GREP     EXEC     *  -- common wrapper around the pipeline
+      GREP     REXX     *  -- command is skeletal
+*     GREP     HELPCMS  *  --
       VER      EXEC     *  -- common wrapper around the pipeline
-      VER      REXX     *  --
+      VER      REXX     *  -- display system version information
+      CLS      EXEC     *  -- clear the screen
+      CLEAR    EXEC     *  -- clear the screen
 *
       RXDIAGRC C        *  -- Rexx DiagRC() function, but only one op code
       RXDRCNAF C        *  -- Neale's logic
@@ -114,9 +128,12 @@
       RXDIAGRC H        *  -- header file for the project
       RXDIAGRC CMSMAKE  *  -- make "rules file" for the project
 *
-*     CLS
-*     CLEAR
+* need the following:
 *     MORE
 *     TIME
+*     BC
+*     WC
+*     MAN
+*     DIFF                 -- see IBM's implementation
 *
 *

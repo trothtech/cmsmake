@@ -7,7 +7,7 @@
  *                                                                    *
  *                                                                    */
 
-#define  MAKE_VERSION  "2.0.43"
-#define  MAKE_VERSINT  (((2) << 24) + ((0) << 16) + ((43) << 8) + (0))
+#define  MAKE_VERSION  "2.0.44"
+#define  MAKE_VERSINT  (((2) << 24) + ((0) << 16) + ((44) << 8) + (0))
 
 

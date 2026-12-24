@@ -1,0 +1,12 @@
+/*                                                                    *
+ *                                                                    *
+ *        Name: CLEAR EXEC                                            *
+ *        Date: 2026-11-19 (Thursday)                                 *
+ *              This program is part of the CMS Make package.         *
+ *                                                                    *
+ *                                                                    */
+
+'vmfclear'
+Exit rc
+
+

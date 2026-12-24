@@ -2,7 +2,8 @@
  *        Name: WGET REXX or CURL REXX                                *
  *        Date: 2006-Mar-02                                           *
  *              This program is part of the CMS Make package.         *
- *       Calls: WEBROVER REXX when it cannot handle a given URL.      *
+ *       Calls: WEBROVER REXX when it cannot handle a given URL and   *
+ *              the built-in FTP stage for ftp:// and ftps:// URLs    *
  *                                                                    *
  *              This program is part of the CMS Make package.         *
  *                                                                    *
@@ -10,10 +11,10 @@
  *              to CMS Pipelines, especially SSL/TLS support.         *
  *                                                                    */
 
-make_version = "2.0.43"
+make_version = "2.0.44"
 Numeric Digits 20
 
-/* if no other output, attach console */
+/* if no other output then attach the console */
 'STREAMSTATE OUTPUT'
 If rc = 4 Then rc = 0
 If rc = 8 Then rc = 0
@@ -23,6 +24,7 @@ If rc ^= 0 Then Exit rc
 verbose = 0
 outfile = ""
 trans = 1
+bfs = 0
 
 /* parse command-line and options */
 Parse Source cms cmd argu . . arg0 .
@@ -45,9 +47,11 @@ Do While Left(arg1,1) = "-"
     When Abbrev("--use-binary",arg1,12) Then trans = 0
     When Abbrev("--ascii",arg1,5) Then trans = 1
     When Abbrev("--use-ascii",arg1,11) Then trans = 1
-    When Abbrev("-B",arg1,2) Then trans = 1
     When Abbrev("--text",arg1,6) Then trans = 1
     When Abbrev("--output",arg1,8) Then Parse Var args outfile args
+
+    When Abbrev("--version",arg1,5) Then Do
+      Say "CMS Make" make_version "curl/wget"; Exit; End
 
     When Abbrev("-h",arg1,2) | Abbrev("--help",arg1,6) Then Do
       'CALLPIPE COMMAND HELP CMS' argu '(NOSCREEN' ,
@@ -60,6 +64,9 @@ Do While Left(arg1,1) = "-"
         '| SPEC /CMS Make/ NW W 1 NW /' || argu || '/ NW | *.OUTPUT:'
       Exit 0
     End /* When .. Do */
+
+    When Abbrev("--bfs",arg1,3) Then bfs = 1
+    When Abbrev("--openvm",arg1,3) Then bfs = 1
 
     When Abbrev("--insecure",arg1,10) ,
        | Abbrev("--no-check-certificate",arg1,22) ,
@@ -87,6 +94,7 @@ Do While Left(arg1,1) = "-"
   End /* Select */
   Parse Var args arg1 .
 End /* Do While */
+
 If argu = "CURL" & outfile = "" Then outfile = "-"
 
 /* load standard ASCII <--> EBCDIC translation */
@@ -130,7 +138,7 @@ Do While args ^= ""
     Say "FILENAME" file
   End /* If .. Do */
 
-  /* CALL OUT HERE */
+  /* CALL OUT HERE to different logic for each supported protocol     */
   Select /* mode */
 
     When mode = "HTTP" Then Parse Value ,
@@ -140,7 +148,11 @@ Do While args ^= ""
       url_https(user,pass,host,port,file,outfile,trans) With rc rs
 
     When mode = "FTP" Then Parse Value ,
+/*    url_ftpr(user,pass,host,port,file,outfile,trans) With rc rs     */
       url_ftp(user,pass,host,port,file,outfile,trans) With rc rs
+
+    When mode = "FTPS" Then Parse Value ,
+      url_ftps(user,pass,host,port,file,outfile,trans) With rc rs
 
     When mode = "FILE" Then Parse Value ,
       url_file(user,pass,host,port,file,outfile,trans) With rc rs
@@ -153,24 +165,20 @@ Do While args ^= ""
 
   End /* Select */
 
-  If rc ^= 0 Then Exit rc
+  /* try to normalize error reporting */
+  If rc ^= 0 Then Do
+    If rs ^= "" Then Say rs
+    Exit rc
+  End /* If .. Do */
 
 End
 
 Exit
 
-/* ----------------------------------------------------------- URL_HTTPS
- *  This routine is for files fetched via HTTP over SSL/TLS.
- */
-url_https: Procedure Expose tcp.
-tcp.ssl = "SECURE"
-Parse Arg user,pass,host,port,file,outfile,trans,.
-Return url_http(user,pass,host,port,file,outfile,trans)
-
 /* ------------------------------------------------------------ URL_HTTP
  *  This routine is for files fetched via HTTP.
  */
-url_http: Procedure Expose tcp. ; a2e = tcp.2 ; e2a = tcp.3
+url_http: Procedure Expose tcp. bfs ; a2e = tcp.2 ; e2a = tcp.3
 Parse Arg user,pass,host,port,file,outfile,trans,.
 Parse Var file file ";" flag      /* look for ";type=A" to mean ASCII */
 Upper flag
@@ -192,15 +200,21 @@ Else addr = host
 
 If port = "" Then port = 80
 
+/* determine output to file or stream */
 If outfile = "" Then outfile = basename(file)
 
-/* determine output to file or stream */
-Parse Upper Var outfile fn '.' ft '.' .
-If fn = "" Then fn = Userid()
-If ft = "" & trans Then ft = "TXT"
-If ft = "" Then ft = "BIN"
-If fn = "-" Then pipe = "*.OUTPUT:"
-            Else pipe = 'PAD 1 | >' fn ft 'A'
+If bfs Then Do
+    If outfile = "-" Then pipe = 'FILEDESCRIPTOR 1'
+                     Else pipe = 'BFS' outfile
+    If trans Then pipe = 'BLOCK TEXTFILE |' pipe
+End /* If .. Do */ ; Else Do
+    Parse Upper Var outfile fn '.' ft '.' .
+    If fn = "" Then fn = Userid()
+    If ft = "" & trans Then ft = "TXT"
+    If ft = "" Then ft = "BIN"
+    If fn = "-" Then pipe = "*.OUTPUT:"
+                Else pipe = 'PAD 1 | >' fn ft 'A'
+End /* Else Do */
 
 /* build a proper HTTP request */
 req.1 = "GET" file "HTTP/1.0"
@@ -216,6 +230,8 @@ e2ax = "X" || C2X(e2a)
     '*.OUTPUT.HTTP: | TCPCLIENT' addr port tcp.ssl ,
                       'LINGER 7 USERID' tcp.id 'DEBLOCK LINEND 0A' ,
                    '| *.INPUT.HTTP:'
+If rc = 111 & tcp.ssl = "SECURE" Then ,
+    Say "no SSL/TLS support in this level of CMS Pipelines"
 If rc ^= 0 Then Return rc
 
 /* send the request header then read the response header */
@@ -253,13 +269,18 @@ h.0 = i
 
 /* check the HTTP return code */
 If h.0 > 0 Then Do
-  Parse Var h.1 . _rc rs
-  If _rc = 200 Then _rc = 0
-  If _rc ^= 0 Then Do
     'SELECT INPUT 0'
-    Return _rc rs
-  End
-End
+    Parse Var h.1 . _rc rs
+    If _rc = 200 Then _rc = 0
+    If _rc = 301 Then Do
+        Address "COMMAND" 'PIPE (END !) STEM H.' ,
+            '| H: FANOUT | TAKE FIRST | I: FANINANY | CONSOLE' ,
+            '! H: | CASEI STRLOCATE /LOCATION:/ | I:' ,
+            '! H: | CASEI STRLOCATE /STRICT-TRANSPORT-SECURITY:/ | I:'
+        Return _rc rs
+    End /* If .. Do */
+    If _rc ^= 0 Then Return _rc rs
+End /* If .. Do */
 
 /* write the content to file or to following stage */
 If trans Then 'CALLPIPE (END !) *.INPUT.HTTP:' ,
@@ -276,17 +297,28 @@ _rc = rc
 'SELECT INPUT 0'
 
 /* 'CALLPIPE STEM H. | > WGET HEAD A' */
+
 /* stamp time on file if a file was written */
-If fn ^= "-" & lm ^= "" Then lm = _lm2full(lm)
-If fn ^= "-" & lm ^= "" Then Address "COMMAND" 'DMSPLU' fn ft 'A' lm
+If bfs Then Address "CMS" 'openvm run /bin/touch -t' _lm2touch(lm) outfile
+       Else If fn ^= "-" & lm ^= "" Then ,
+           Address "COMMAND" 'DMSPLU' fn ft 'A' _lm2full(lm)
 
 Return _rc
 
-/* ------------------------------------------------------------- URL_FTP
- *  This routine is for files fetched using FTP.
+/* ----------------------------------------------------------- URL_HTTPS
+ *  This routine is for files fetched via HTTP over SSL/TLS.
+ */
+url_https: Procedure Expose tcp. bfs
+tcp.ssl = "SECURE"
+Parse Arg user,pass,host,port,file,outfile,trans,.
+If port = "" Then port = 443
+Return url_http(user,pass,host,port,file,outfile,trans)
+
+/* ------------------------------------------------------------ URL_FTPR
+ *  This routine is for files fetched using FTP without the FTP stage.
  *  We punt to VM TCP/IP FTP utility wrapping it in a 'MAKEBUF'.
  */
-url_ftp: Procedure Expose tcp. ; a2e = tcp.2 ; e2a = tcp.3
+url_ftpr: Procedure Expose tcp. bfs ; a2e = tcp.2 ; e2a = tcp.3
 Parse Arg user,pass,host,port,file,outfile,trans,.
 Parse Var file file ";" flag      /* look for ";type=A" to mean ASCII */
 Upper flag
@@ -354,10 +386,80 @@ End
 
 Return ftprc
 
+/* ------------------------------------------------------------- URL_FTP
+ *  This routine is for files fetched via FTP, but unlike the original
+ *  routine above, it uses the FTP stage now included with CMS Pipelines.
+ */
+url_ftp: Procedure Expose bfs
+Parse Arg user,pass,host,port,file,outfile,trans,.
+If pass ^= "" Then user = user || ":" || pass
+If port ^= "" Then host = host || ":" || port
+If user ^= "" Then host = user || "@" || host
+url = "ftp://" || host || file
+Select
+    When Right(url,1) = "/" Then url = url || ";type=d"
+    When trans Then url = url || ";type=a"
+    Otherwise url = url || ";type=i"
+End /* Select */
+
+/* determine output to file or stream */
+If outfile = "" Then outfile = basename(file)
+
+If bfs Then Do
+    If outfile = "-" Then pipe = 'FILEDESCRIPTOR 1'
+                     Else pipe = 'BFS' outfile
+    If trans Then pipe = 'BLOCK TEXTFILE |' pipe
+End /* If .. Do */ ; Else Do
+    Parse Upper Var outfile fn '.' ft '.' .
+    If fn = "" Then fn = Userid()
+    If ft = "" & trans Then ft = "TXT"
+    If ft = "" Then ft = "BIN"
+    If fn = "-" Then pipe = "*.OUTPUT:"
+                Else pipe = 'PAD 1 | >' fn ft 'A'
+End /* Else Do */
+
+'CALLPIPE FTP' url '|' pipe
+Return rc
+
+/* ------------------------------------------------------------ URL_FTPS
+ *  This routine is for files fetched via FTP over SSL/TLS (FTPS).
+ *  Turns out that CMS Pipelines includes a stage just for this.
+ */
+url_ftps: Procedure Expose bfs
+Parse Arg user,pass,host,port,file,outfile,trans,.
+If pass ^= "" Then user = user || ":" || pass
+If port ^= "" Then host = host || ":" || port
+If user ^= "" Then host = user || "@" || host
+url = "ftps://" || host || file
+Select
+    When Right(url,1) = "/" Then url = url || ";type=d"
+    When trans Then url = url || ";type=a"
+    Otherwise url = url || ";type=i"
+End /* Select */
+
+/* determine output to file or stream */
+If outfile = "" Then outfile = basename(file)
+
+If bfs Then Do
+    If outfile = "-" Then pipe = 'FILEDESCRIPTOR 1'
+                     Else pipe = 'BFS' outfile
+    If trans Then pipe = 'BLOCK TEXTFILE |' pipe
+End /* If .. Do */ ; Else Do
+    Parse Upper Var outfile fn '.' ft '.' .
+    If fn = "" Then fn = Userid()
+    If ft = "" & trans Then ft = "TXT"
+    If ft = "" Then ft = "BIN"
+    If fn = "-" Then pipe = "*.OUTPUT:"
+                Else pipe = 'PAD 1 | >' fn ft 'A'
+End /* Else Do */
+
+'CALLPIPE FTP' url '|' pipe
+Return rc
+
 /* ------------------------------------------------------------ URL_FILE
  *  This routine is for local files.
  */
-url_file: Procedure Expose tcp. ; a2e = tcp.2 ; e2a = tcp.3
+url_file: Procedure Expose tcp. bfs ; a2e = tcp.2 ; e2a = tcp.3
 Parse Arg user,pass,host,port,file,outfile,trans,.
 Parse Var file file ";" flag      /* look for ";type=A" to mean ASCII */
 Upper flag
@@ -372,7 +474,7 @@ Return rc
 /* ------------------------------------------------------------ VIAROVER
  *  For some URLs, just punt to WEBROVER, assuming it is present.
  */
-viarover: Procedure Expose tcp. ; a2e = tcp.2 ; e2a = tcp.3
+viarover: Procedure Expose tcp. bfs ; a2e = tcp.2 ; e2a = tcp.3
 Parse Arg f . , o . , t . , .
 
 /* force WEBROVER into binary mode */
@@ -407,7 +509,7 @@ file = Reverse(file)
 Parse Var file file '/' .
 Return Reverse(file)
 
-/* ---------------------------------------------------------------------
+/* ------------------------------------------------------------ _LM2FULL
  *  Convert Last-Modified HTTP header to FULLDATE format.
  */
 _lm2full: Procedure
@@ -435,6 +537,23 @@ If rc ^= 0 Then Return ""
 Parse Var rs rd rt .
 Parse Var rt rt "." .
 Return rd rt
+
+/* ----------------------------------------------------------- _LM2TOUCH
+ *  Convert Last-Modified HTTP header to "standard" format.
+ */
+_lm2touch: Procedure
+Parse Arg args , .
+
+/* parse standard Last-Modified and slice off date and time */
+Parse Upper Arg . "," dd mon yyyy time zone . , .
+lmdt = dd mon yyyy /* time */
+Parse Var time hh ":" mm ":" ss
+
+/* convert to 'touch' required format */
+Address "COMMAND" ,
+'PIPE VAR LMDT | DATECONVERT NORMAL REXX_DATE_S | VAR SDATE'
+If rc ^= 0 Then Return "."
+Return sdate || hh || mm
 
 /* ------------------------------------------------------------ TZOFFSET
  *  Compute timezone offset based on timezone string from 'CP Q TIME'.

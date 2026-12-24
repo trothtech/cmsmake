@@ -1,6 +1,5 @@
 /*
- *        Name: WHO REXX (CMS Pipelines "gem")                        *
- *              FINGER REXX                                           *
+ *        Name: FINGER REXX (a CMS Pipelines "gem")                   *
  *              PINKY REXX                                            *
  *        Date: 2006-Dec-05 (Tuesday)                                 *
  *              2010-May-20 (Thu)                                     *
@@ -8,7 +7,7 @@
  *              This program is part of the CMS Make package.         *
  */
 
-make_version = "2.0.43"
+make_version = "2.0.44"
 
 /* if no other output then attach the console */
 'STREAMSTATE OUTPUT'

@@ -8,7 +8,7 @@
  *              Thanks to Mike MacIsaac for shining a light on this need.
  */
 
-make_version = "2.0.43"
+make_version = "2.0.44"
 
 /* if no other output then attach the console */
 'STREAMSTATE OUTPUT'

@@ -6,7 +6,7 @@
  *                                                                    *
  *                                                                    */
 
-make_version = "2.0.43"
+make_version = "2.0.44"
 Numeric Digits 20
 
 /* if no other output, attach console */
